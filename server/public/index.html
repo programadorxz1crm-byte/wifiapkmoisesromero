@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Acceso Wi‑Fi | Portal</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#0a0a0a; color:#fff; display:flex; min-height:100vh; }
+      .wrap { margin:auto; width:100%; max-width:520px; padding:24px; background:#121212; border:1px solid #222; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.4) }
+      h1 { font-size:1.5rem; margin:0 0 12px }
+      p { color:#c9c9c9; margin:0 0 16px }
+      label { display:block; margin:12px 0 8px; color:#ddd }
+      input { width:100%; padding:12px 14px; font-size:1rem; border-radius:8px; border:1px solid #333; background:#181818; color:#fff }
+      button { margin-top:14px; width:100%; padding:12px; border-radius:8px; border:none; background:#3b82f6; color:#fff; font-weight:600; cursor:pointer }
+      button:disabled { opacity:.6; cursor:not-allowed }
+      .msg { margin-top:10px; padding:10px; border-radius:8px; font-size:.95rem }
+      .ok { background:#0f172a; border:1px solid #0ea5e9; color:#93c5fd }
+      .err { background:#1f0f0f; border:1px solid #ef4444; color:#fecaca }
+      .small { font-size:.85rem; color:#a5a5a5; margin-top:12px }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Portal de acceso Wi‑Fi</h1>
+      <p>Para seguir usando internet, introduce un código válido generado por la app del administrador.</p>
+
+      <label for="code">Código de acceso</label>
+      <input id="code" maxlength="12" placeholder="Ej: AB3D7F9K" />
+      <button id="btn">Validar código</button>
+      <div id="msg"></div>
+      <div class="small">Si el código expira, solicita uno nuevo al administrador.</div>
+    </div>
+
+    <script>
+      const input = document.getElementById('code');
+      const btn = document.getElementById('btn');
+      const msg = document.getElementById('msg');
+
+      async function validate() {
+        msg.textContent = '';
+        msg.className = 'msg';
+        const code = (input.value || '').trim().toUpperCase();
+        if (!code) { showErr('Ingresa un código.'); return; }
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/validate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          if (data.valid) {
+            showOk(`Código válido. Minutos restantes: ${data.remainingMinutes}.`);
+            // En una integración real con un router, aquí se redirigiría
+            // a una URL de éxito del portal cautivo para que el router
+            // permita el acceso, p.ej. window.location.href = '/success';
+          } else {
+            showErr(data.reason || 'Código inválido');
+          }
+        } catch (e) {
+          showErr('Error de conexión con el servidor');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function showOk(text) { msg.textContent = text; msg.className = 'msg ok'; }
+      function showErr(text) { msg.textContent = text; msg.className = 'msg err'; }
+
+      btn.addEventListener('click', validate);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') validate(); });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Wifi Admin",
+    "slug": "wifi-admin",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "sdkVersion": "51.0.0",
+    "platforms": ["android", "ios", "web"],
+    "android": {
+      "package": "com.example.wifiadmin",
+      "permissions": []
+    }
+  }
+}

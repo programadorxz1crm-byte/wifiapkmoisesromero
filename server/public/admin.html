@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Wi‑Fi</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#0a0a0a; color:#fff; }
+      .wrap { max-width: 900px; margin: 24px auto; padding: 24px; background:#121212; border:1px solid #222; border-radius:12px; }
+      h1 { margin:0 0 12px; font-size:1.6rem }
+      button { background:#3b82f6; color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:pointer }
+      table { width:100%; border-collapse: collapse; margin-top:12px }
+      th, td { border-bottom:1px solid #222; padding:8px; text-align:left }
+      input, select { background:#181818; color:#fff; border:1px solid #333; border-radius:6px; padding:8px }
+      .row { display:flex; gap:8px; align-items:center; margin-top:12px }
+      .muted { color:#aaa; font-size:.9rem }
+      .badge { display:inline-block; padding:2px 6px; border-radius:999px; background:#1f2937; color:#93c5fd; font-size:.8rem }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Administración de Wi‑Fi</h1>
+      <div class="muted">Proveedor: <span id="provider">(ver env ROUTER_PROVIDER)</span></div>
+      <div class="row">
+        <button id="refresh">Actualizar clientes</button>
+        <span id="count" class="badge">0 conectados</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>MAC</th>
+            <th>IP</th>
+            <th>Interfaz</th>
+            <th>Señal</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <script>
+      const tbody = document.getElementById('tbody');
+      const count = document.getElementById('count');
+      const refreshBtn = document.getElementById('refresh');
+      const providerEl = document.getElementById('provider');
+      providerEl.textContent = (new URL(location).searchParams.get('provider')) || 'mock/openwrt';
+
+      async function fetchClients() {
+        refreshBtn.disabled = true;
+        try {
+          const res = await fetch('/api/router/clients');
+          const data = await res.json();
+          const clients = data.clients || [];
+          count.textContent = `${clients.length} conectados`;
+          tbody.innerHTML = '';
+          for (const c of clients) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${c.mac}</td>
+              <td>${c.ip || '-'}</td>
+              <td>${c.iface || '-'}</td>
+              <td>${c.signal ?? '-'}</td>
+              <td>
+                <button data-mac="${c.mac}" class="block">Bloquear</button>
+                <input type="number" min="1" value="60" style="width:80px" />
+                <button data-mac="${c.mac}" class="allow">Permitir (min)</button>
+              </td>`;
+            tbody.appendChild(tr);
+          }
+        } catch (e) {
+          alert('Error al obtener clientes');
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      async function post(url, body) {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        return data;
+      }
+
+      tbody.addEventListener('click', async (e) => {
+        const el = e.target;
+        if (el.className === 'block') {
+          const mac = el.getAttribute('data-mac');
+          el.disabled = true;
+          try { await post('/api/router/block', { mac }); alert('Bloqueado ' + mac); await fetchClients(); } catch (err) { alert('Error: ' + err.message); } finally { el.disabled = false; }
+        }
+        if (el.className === 'allow') {
+          const mac = el.getAttribute('data-mac');
+          const minutes = parseInt(el.previousElementSibling.value, 10) || 1;
+          el.disabled = true;
+          try { await post('/api/router/allow-for', { mac, minutes }); alert(`Permitido ${mac} por ${minutes} min`); await fetchClients(); } catch (err) { alert('Error: ' + err.message); } finally { el.disabled = false; }
+        }
+      });
+
+      refreshBtn.addEventListener('click', fetchClients);
+      fetchClients();
+    </script>
+  </body>
+</html>
